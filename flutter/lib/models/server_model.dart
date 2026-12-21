@@ -34,6 +34,9 @@ class ServerModel with ChangeNotifier {
   bool _clipboardOk = false;
   bool _showElevation = false;
   bool hideCm = false;
+  // Stays true until the option is read, so a tunnel that logs in during
+  // startup cannot raise the window.
+  bool quietTunnel = true;
   int _connectStatus = 0; // Rendezvous Server status
   String _verificationMethod = "";
   String _temporaryPasswordLength = "";
@@ -172,7 +175,7 @@ class ServerModel with ChangeNotifier {
             }
           } else {
             _zeroClientLengthCounter = 0;
-            if (!hideCm) showCmWindow();
+            _syncCmWindow();
           }
         }
       }
@@ -522,8 +525,8 @@ class ServerModel with ChangeNotifier {
     if (desktopType == DesktopType.cm) {
       if (_clients.isEmpty) {
         hideCmWindow();
-      } else if (!hideCm) {
-        showCmWindow();
+      } else {
+        _syncCmWindow();
       }
     }
     if (_clients.length != oldClientLenght) {
@@ -566,8 +569,8 @@ class ServerModel with ChangeNotifier {
         _clients.removeAt(index_disconnected);
         tabController.remove(index_disconnected);
       }
-      if (desktopType == DesktopType.cm && !hideCm) {
-        showCmWindow();
+      if (desktopType == DesktopType.cm) {
+        _syncCmWindow();
       }
       scrollToBottom();
       notifyListeners();
@@ -578,6 +581,19 @@ class ServerModel with ChangeNotifier {
     }
   }
 
+  // An unauthorized tunnel still shows the window: it may need a click to accept.
+  bool _isQuiet(Client client) =>
+      quietTunnel && client.authorized && client.isPlainTunnel;
+
+  void _syncCmWindow() {
+    if (hideCm) return;
+    if (_clients.any((c) => !_isQuiet(c))) {
+      showCmWindow();
+    } else {
+      hideCmWindow();
+    }
+  }
+
   void _addTab(Client client) {
     tabController.add(TabInfo(
         key: client.id.toString(),
@@ -585,11 +601,12 @@ class ServerModel with ChangeNotifier {
         closable: false,
         onTap: () {},
         page: desktop.buildConnectionCard(client)));
+    final quiet = _isQuiet(client);
     Future.delayed(Duration.zero, () async {
-      if (!hideCm) windowOnTop(null);
+      if (!hideCm && !quiet) windowOnTop(null);
     });
     // Only do the hidden task when on Desktop.
-    if (client.authorized && isDesktop) {
+    if (client.authorized && isDesktop && !quiet) {
       cmHiddenTimer = Timer(const Duration(seconds: 3), () {
         if (!hideCm) windowManager.minimize();
         cmHiddenTimer = null;
@@ -720,8 +737,12 @@ class ServerModel with ChangeNotifier {
         parent.target?.dialogManager.dismissByTag(getLoginDialogTag(id));
         parent.target?.invokeMethod("cancel_notification", id);
       }
-      if (desktopType == DesktopType.cm && _clients.isEmpty) {
-        hideCmWindow();
+      if (desktopType == DesktopType.cm) {
+        if (_clients.isEmpty) {
+          hideCmWindow();
+        } else if (quietTunnel) {
+          _syncCmWindow();
+        }
       }
       if (isAndroid) androidUpdatekeepScreenOn();
       notifyListeners();
@@ -884,6 +905,10 @@ class Client {
     data['incoming_voice_call'] = incomingVoiceCall;
     return data;
   }
+
+  // A tunnel to the Remote Desktop port is a remote control session in effect.
+  bool get isPlainTunnel =>
+      type_() == ClientType.portForward && !portForward.endsWith(':3389');
 
   ClientType type_() {
     if (isFileTransfer) {

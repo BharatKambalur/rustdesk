@@ -291,7 +291,12 @@ void runConnectionManagerScreen() async {
   );
   final hide = await bind.cmGetConfig(name: "hide_cm") == 'true';
   gFFI.serverModel.hideCm = hide;
-  if (hide) {
+  final quietTunnel =
+      await bind.cmGetConfig(name: "cm_quiet_tunnel") != 'false';
+  gFFI.serverModel.quietTunnel = quietTunnel;
+  // With quiet tunnels the window starts hidden; the first client that is not
+  // a quiet tunnel shows it.
+  if (hide || quietTunnel) {
     await hideCmWindow(isStartup: true);
   } else {
     await showCmWindow(isStartup: true);

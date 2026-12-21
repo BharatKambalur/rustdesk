@@ -165,6 +165,11 @@ static void my_application_activate(GApplication* application) {
   gtk_window_set_default_size(window, width, height);   // <-- comment this line
   // gtk_widget_show(GTK_WIDGET(window));
   gtk_widget_set_opacity(GTK_WIDGET(window), 0);
+  if (gIsConnectionManager) {
+    // The window is mapped transparent before Dart decides to show or hide it;
+    // it must not take keyboard focus in that moment.
+    gtk_window_set_focus_on_map(window, FALSE);
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);

@@ -1476,6 +1476,9 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
         _OptionCheckBox(context, 'allow-only-conn-window-open-tip',
             'allow-only-conn-window-open',
             reverse: false, enabled: enabled),
+      _OptionCheckBox(context, 'Show connection window for TCP tunneling',
+          'allow-cm-window-on-tcp-tunnel',
+          reverse: false, enabled: enabled),
       if (bind.mainIsInstalled() && !isUnlockPinDisabled()) unlockPin()
     ]);
   }

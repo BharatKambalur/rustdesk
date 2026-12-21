@@ -1027,6 +1027,10 @@ async fn handle(data: Data, stream: &mut Connection) {
                     } else {
                         None
                     };
+                } else if name == "cm_quiet_tunnel" {
+                    value = Some(
+                        (Config::get_option("allow-cm-window-on-tcp-tunnel") != "Y").to_string(),
+                    );
                 } else if name == "voice-call-input" {
                     value = crate::audio_service::get_voice_call_input_device();
                 } else if name == "unlock-pin" {
